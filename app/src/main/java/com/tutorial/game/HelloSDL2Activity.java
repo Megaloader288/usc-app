@@ -37,7 +37,7 @@ public class HelloSDL2Activity extends SDLActivity
         private final float[][] areas = {
             {0.00f, 0.54f, 0.25f, 0.78f}, {0.25f, 0.54f, 0.50f, 0.78f},
             {0.50f, 0.54f, 0.75f, 0.78f}, {0.75f, 0.54f, 1.00f, 0.78f},
-            {0.00f, 0.78f, 0.50f, 1.00f}, {0.50f, 0.78f, 1.00f, 1.00f},
+            {0.00f, 0.38f, 0.50f, 0.58f}, {0.50f, 0.38f, 1.00f, 0.58f},
             {0.38f, 0.00f, 0.62f, 0.10f}, {0.00f, 0.00f, 0.18f, 0.10f}
         };
         private final String[] names = {
@@ -49,7 +49,7 @@ public class HelloSDL2Activity extends SDLActivity
             KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_ESCAPE
         };
         // Knob slider bars: VOL-L and VOL-R
-        private static final float TOP = 0.40f, BOTTOM = 0.53f;
+        private static final float TOP = 0.82f, BOTTOM = 1.00f;
         private final float[][] bars = {{0.03f, 0.47f}, {0.53f, 0.97f}};
         private final float[] knob = {0.25f, 0.75f};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -119,12 +119,12 @@ public class HelloSDL2Activity extends SDLActivity
                 if (side >= 0) {
                     knob[side] = Math.max(bars[side][0], Math.min(bars[side][1], x));
                     float dx = x - lastX[id];
-                    if (Math.abs(dx) > 0.004f) {
+                    if (Math.abs(dx) > 0.002f) {
                         int left = side == 0 ? KeyEvent.KEYCODE_W : KeyEvent.KEYCODE_O;
                         int right = side == 0 ? KeyEvent.KEYCODE_E : KeyEvent.KEYCODE_P;
                         setLaser(side, dx < 0 ? left : right);
                         removeCallbacks(stop[side]);
-                        postDelayed(stop[side], 80);
+                        postDelayed(stop[side], 150);
                         lastX[id] = x;
                     }
                     continue;
