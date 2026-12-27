@@ -106,7 +106,7 @@ public class HelloSDL2Activity extends SDLActivity
                 boolean lifted = action == MotionEvent.ACTION_CANCEL
                     || ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
                         && i == e.getActionIndex());
-                if (lifted) continue;
+                if (lifted) { if (owner[id] >= 0) knob[owner[id]] = owner[id] == 0 ? 0.25f : 0.75f; continue; }
                 int side = owner[id];
                 if (side >= 0) {
                     knob[side] = Math.max(bars[side][0], Math.min(bars[side][1], x));
