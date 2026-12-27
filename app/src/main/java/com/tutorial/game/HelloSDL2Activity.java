@@ -24,13 +24,20 @@ public class HelloSDL2Activity extends SDLActivity
         }
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        // Hide the status and navigation bars
+        if (focus) getWindow().getDecorView().setSystemUiVisibility(5894);
+    }
+
     // See-through controller that pretends to be a keyboard.
     static class TouchPad extends View {
         // left, top, right, bottom (0 to 1 of the screen)
         private final float[][] areas = {
-            {0.00f, 0.55f, 0.25f, 0.82f}, {0.25f, 0.55f, 0.50f, 0.82f},
-            {0.50f, 0.55f, 0.75f, 0.82f}, {0.75f, 0.55f, 1.00f, 0.82f},
-            {0.00f, 0.82f, 0.50f, 1.00f}, {0.50f, 0.82f, 1.00f, 1.00f},
+            {0.00f, 0.54f, 0.25f, 0.78f}, {0.25f, 0.54f, 0.50f, 0.78f},
+            {0.50f, 0.54f, 0.75f, 0.78f}, {0.75f, 0.54f, 1.00f, 0.78f},
+            {0.00f, 0.78f, 0.50f, 1.00f}, {0.50f, 0.78f, 1.00f, 1.00f},
             {0.38f, 0.00f, 0.62f, 0.10f}, {0.00f, 0.00f, 0.18f, 0.10f}
         };
         private final String[] names = {
@@ -94,6 +101,7 @@ public class HelloSDL2Activity extends SDLActivity
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(e);
             HashSet<Integer> now = new HashSet<>();
             for (int i = 0; i < e.getPointerCount(); i++) {
                 float x = e.getX(i) / getWidth(), y = e.getY(i) / getHeight();
