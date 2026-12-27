@@ -35,9 +35,9 @@ public class HelloSDL2Activity extends SDLActivity
     static class TouchPad extends View {
         // left, top, right, bottom (0 to 1 of the screen)
         private final float[][] areas = {
-            {0.00f, 0.54f, 0.25f, 0.78f}, {0.25f, 0.54f, 0.50f, 0.78f},
-            {0.50f, 0.54f, 0.75f, 0.78f}, {0.75f, 0.54f, 1.00f, 0.78f},
-            {0.00f, 0.38f, 0.50f, 0.58f}, {0.50f, 0.38f, 1.00f, 0.58f},
+            {0.00f, 0.64f, 0.25f, 0.78f}, {0.25f, 0.64f, 0.50f, 0.78f},
+            {0.50f, 0.64f, 0.75f, 0.78f}, {0.75f, 0.64f, 1.00f, 0.78f},
+            {0.00f, 0.80f, 0.50f, 0.92f}, {0.50f, 0.80f, 1.00f, 0.92f},
             {0.38f, 0.00f, 0.62f, 0.10f}, {0.00f, 0.00f, 0.18f, 0.10f}
         };
         private final String[] names = {
@@ -49,7 +49,7 @@ public class HelloSDL2Activity extends SDLActivity
             KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_ESCAPE
         };
         // Knob slider bars: VOL-L and VOL-R
-        private static final float TOP = 0.82f, BOTTOM = 1.00f;
+        private static final float TOP = 0.46f, BOTTOM = 0.58f;
         private final float[][] bars = {{0.03f, 0.47f}, {0.53f, 0.97f}};
         private final float[] knob = {0.25f, 0.75f};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
