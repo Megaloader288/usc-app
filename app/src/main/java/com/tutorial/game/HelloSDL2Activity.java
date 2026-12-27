@@ -26,37 +26,62 @@ public class HelloSDL2Activity extends SDLActivity
 
     // See-through controller that pretends to be a keyboard.
     static class TouchPad extends View {
-        // left, top, right, bottom (0 to 1 of the screen), key
+        // left, top, right, bottom (0 to 1 of the screen)
         private final float[][] areas = {
             {0.00f, 0.55f, 0.25f, 0.82f}, {0.25f, 0.55f, 0.50f, 0.82f},
             {0.50f, 0.55f, 0.75f, 0.82f}, {0.75f, 0.55f, 1.00f, 0.82f},
             {0.00f, 0.82f, 0.50f, 1.00f}, {0.50f, 0.82f, 1.00f, 1.00f},
-            {0.42f, 0.00f, 0.58f, 0.10f}, {0.00f, 0.00f, 0.12f, 0.10f}
+            {0.38f, 0.00f, 0.62f, 0.10f}, {0.00f, 0.00f, 0.18f, 0.10f}
+        };
+        private final String[] names = {
+            "BT-A", "BT-B", "BT-C", "BT-D", "FX-L", "FX-R", "START", "BACK"
         };
         private final int[] keys = {
             KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_J, KeyEvent.KEYCODE_K,
             KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_M,
             KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_ESCAPE
         };
-        private final Paint paint = new Paint();
+        // Knob slider bars: VOL-L and VOL-R
+        private static final float TOP = 0.40f, BOTTOM = 0.53f;
+        private final float[][] bars = {{0.03f, 0.47f}, {0.53f, 0.97f}};
+        private final float[] knob = {0.25f, 0.75f};
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private HashSet<Integer> held = new HashSet<>();
-        // Laser swipes, one per side
         private final float[] lastX = new float[32];
+        private final int[] owner = new int[32]; // 0 or 1 = that knob, -1 = buttons
         private final int[] laser = {0, 0};
         private final Runnable[] stop = { () -> setLaser(0, 0), () -> setLaser(1, 0) };
 
         TouchPad(Context context) {
             super(context);
-            paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(3);
-            paint.setColor(0x55FFFFFF);
+            paint.setTextAlign(Paint.Align.CENTER);
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            for (float[] a : areas)
-                c.drawRect(a[0] * getWidth(), a[1] * getHeight(),
-                           a[2] * getWidth(), a[3] * getHeight(), paint);
+            float w = getWidth(), h = getHeight();
+            paint.setTextSize(Math.min(w, h) * 0.045f);
+            for (int k = 0; k < areas.length; k++) {
+                float[] a = areas[k];
+                paint.setStyle(held.contains(keys[k]) ? Paint.Style.FILL : Paint.Style.STROKE);
+                paint.setColor(0x66FFFFFF);
+                c.drawRect(a[0] * w, a[1] * h, a[2] * w, a[3] * h, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xCCFFFFFF);
+                c.drawText(names[k], (a[0] + a[2]) / 2 * w, (a[1] + a[3]) / 2 * h, paint);
+            }
+            float mid = (TOP + BOTTOM) / 2 * h;
+            for (int side = 0; side < 2; side++) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(side == 0 ? 0xAA33CCFF : 0xAAFF3399);
+                c.drawRect(bars[side][0] * w, TOP * h, bars[side][1] * w, BOTTOM * h, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(knob[side] * w, mid, (BOTTOM - TOP) * h * 0.3f, paint);
+                paint.setColor(0xCCFFFFFF);
+                c.drawText(side == 0 ? "VOL-L" : "VOL-R",
+                    (bars[side][0] + bars[side][1]) / 2 * w, TOP * h - paint.getTextSize() / 2, paint);
+            }
         }
 
         private void setLaser(int side, int key) {
@@ -71,23 +96,22 @@ public class HelloSDL2Activity extends SDLActivity
             int action = e.getActionMasked();
             HashSet<Integer> now = new HashSet<>();
             for (int i = 0; i < e.getPointerCount(); i++) {
+                float x = e.getX(i) / getWidth(), y = e.getY(i) / getHeight();
+                int id = e.getPointerId(i) % 32;
+                if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
+                        && i == e.getActionIndex()) {
+                    owner[id] = (y >= TOP && y < BOTTOM) ? (x < 0.5f ? 0 : 1) : -1;
+                    lastX[id] = x;
+                }
                 boolean lifted = action == MotionEvent.ACTION_CANCEL
                     || ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
                         && i == e.getActionIndex());
                 if (lifted) continue;
-                float x = e.getX(i) / getWidth(), y = e.getY(i) / getHeight();
-                for (int k = 0; k < areas.length; k++) {
-                    float[] a = areas[k];
-                    if (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) now.add(keys[k]);
-                }
-                int id = e.getPointerId(i) % 32;
-                boolean fresh = (action == MotionEvent.ACTION_DOWN
-                    || action == MotionEvent.ACTION_POINTER_DOWN) && i == e.getActionIndex();
-                // Upper half: swipe left or right to turn a laser
-                if (!fresh && y >= 0.10f && y < 0.55f) {
+                int side = owner[id];
+                if (side >= 0) {
+                    knob[side] = Math.max(bars[side][0], Math.min(bars[side][1], x));
                     float dx = x - lastX[id];
                     if (Math.abs(dx) > 0.004f) {
-                        int side = x < 0.5f ? 0 : 1;
                         int left = side == 0 ? KeyEvent.KEYCODE_W : KeyEvent.KEYCODE_O;
                         int right = side == 0 ? KeyEvent.KEYCODE_E : KeyEvent.KEYCODE_P;
                         setLaser(side, dx < 0 ? left : right);
@@ -95,13 +119,17 @@ public class HelloSDL2Activity extends SDLActivity
                         postDelayed(stop[side], 80);
                         lastX[id] = x;
                     }
-                } else {
-                    lastX[id] = x;
+                    continue;
+                }
+                for (int k = 0; k < areas.length; k++) {
+                    float[] a = areas[k];
+                    if (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) now.add(keys[k]);
                 }
             }
             for (int key : held) if (!now.contains(key)) SDLActivity.onNativeKeyUp(key);
             for (int key : now) if (!held.contains(key)) SDLActivity.onNativeKeyDown(key);
             held = now;
+            invalidate();
             return true;
         }
     }
