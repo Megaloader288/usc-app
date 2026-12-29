@@ -5,14 +5,25 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class HelloSDL2Activity extends SDLActivity
 {
@@ -30,6 +41,82 @@ public class HelloSDL2Activity extends SDLActivity
         super.onWindowFocusChanged(focus);
         // Hide the status and navigation bars
         if (focus) getWindow().getDecorView().setSystemUiVisibility(5894);
+    }
+
+    private volatile boolean preparing = false;
+
+    // SDL calls this on its own thread, right before the game starts.
+    // The game must not start until it can read and write its files.
+    @Override
+    protected String[] getArguments() {
+        preparing = true;
+        try {
+            int waited = 0;
+            while (!(Environment.isExternalStorageManager() && mIsResumedCalled && mHasFocus)) {
+                if (!Environment.isExternalStorageManager() && mHasFocus && waited++ % 25 == 0) {
+                    showMessage("Allow \"All files access\" for this game to continue");
+                }
+                Thread.sleep(200);
+            }
+            long build = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+            try (InputStream assets = getAssets().open("usc.zip")) {
+                installGameFiles(assets, new File("/sdcard"), Long.toString(build));
+            }
+        } catch (Exception e) {
+            android.util.Log.e("usc", "Could not install game files", e);
+            showMessage("Could not install game files: " + e.getMessage());
+        }
+        preparing = false;
+        return super.getArguments();
+    }
+
+    private void showMessage(String text) {
+        runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show());
+    }
+
+    @Override
+    protected void onDestroy() {
+        // Still waiting above: there is no game loop yet that could quit
+        if (preparing) System.exit(0);
+        super.onDestroy();
+    }
+
+    // Copies the bundled files to where the game reads them, once per installed build.
+    // A file that differs is kept as *.bak. Saved skin settings are never replaced.
+    static void installGameFiles(InputStream archive, File root, String build) throws IOException {
+        File marker = new File(root, ".usc/installed_build");
+        File check = new File(root, "skins/Default/config-definitions.json");
+        if (check.exists() && marker.exists()
+                && new String(Files.readAllBytes(marker.toPath())).equals(build)) return;
+
+        ZipInputStream zip = new ZipInputStream(archive);
+        byte[] buffer = new byte[65536];
+        for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+            String name = entry.getName();
+            if (entry.isDirectory() || !name.startsWith(".usc/") || name.equals(".usc/readme.txt")
+                    || name.contains("..")) continue;
+            File target = new File(root, name.substring(5));
+            if (target.exists() && target.getName().equals("skin.cfg")) continue;
+
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            for (int n; (n = zip.read(buffer)) > 0; ) bytes.write(buffer, 0, n);
+            byte[] data = bytes.toByteArray();
+            if (target.exists()) {
+                if (target.length() == data.length
+                        && Arrays.equals(Files.readAllBytes(target.toPath()), data)) continue;
+                File backup = new File(target.getPath() + ".bak");
+                if (!backup.exists() && !target.renameTo(backup)) {
+                    throw new IOException("Cannot back up " + target);
+                }
+            }
+            target.getParentFile().mkdirs();
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                out.write(data);
+            }
+        }
+        // The game skips its own unpacking when .usc exists
+        marker.getParentFile().mkdirs();
+        Files.write(marker.toPath(), build.getBytes());
     }
 
     // On-screen controller that pretends to be a keyboard.
